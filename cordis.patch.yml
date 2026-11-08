@@ -1,0 +1,10 @@
+# dsh-session-tools — profile bundle layer.
+#
+# Adds the Host half of the Session management plugin. The browser half is
+# discovered from this package's `exports["./client"]` + `dsh.client` manifest,
+# exactly like any other dual-face plugin bundle.
+- insert:
+    - id: dsh-session-tools
+      name: dsh-session-tools
+      inject: [webServer]
+      config: {}

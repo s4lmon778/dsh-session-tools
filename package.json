@@ -1,0 +1,40 @@
+{
+  "name": "dsh-session-tools",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Session management for DeepSeek Harness: hard-delete a chat session and move one into another project (Workspace).",
+  "author": "local",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": {
+      "default": "./lib/index.js"
+    },
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "client.js",
+    "cordis.patch.yml",
+    "scripts",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "patch:workspace": "node scripts/patch-workspace-rename.mjs",
+    "patch:workspace:dry": "node scripts/patch-workspace-rename.mjs --dry-run"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.1"
+  },
+  "license": "MIT"
+}
