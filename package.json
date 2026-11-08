@@ -31,7 +31,9 @@
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "patch:workspace": "node scripts/patch-workspace-rename.mjs",
-    "patch:workspace:dry": "node scripts/patch-workspace-rename.mjs --dry-run"
+    "patch:workspace:dry": "node scripts/patch-workspace-rename.mjs --dry-run",
+    "repair:logs": "node scripts/repair-session-logs.mjs",
+    "repair:logs:dry": "node scripts/repair-session-logs.mjs --dry-run"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.1"

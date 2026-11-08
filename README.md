@@ -32,9 +32,12 @@ test/                        node --test，覆盖日志改写、多帧 zstd、�
   `sessionIds` 只是账本，读取时还要通过 `candidateMatches`（`session.cwd === workspace.path`）校验。
   所以"移动到项目"必须同时改 `cwd`、搬目录、改账本，只改账本会被下一次校验过滤掉；
   "改项目路径"同理——**先把全体会话搬过去，再写项目路径**，否则 `mutate` 会把成员全部剪掉。
-- **日志是多帧 zstd 拼接**：`session.v<N>.jsonl.zstd` 里每个 append 批次就是一帧，
-  `node:zlib` 的一次性解压只出第一帧，所以 `paths.js` 自己扫帧（`frameLength`/`splitFrames`）再逐帧解，
-  写回时压成单帧（读取端按帧遍历，等价）。
+- **日志是多帧 zstd 拼接，且第一帧只能是头部一行**：`session.v<N>.jsonl.zstd` 里每个 append 批次是一帧，
+  后端 `readGenerationHeader` 会**单独解压第一帧**并用 `assertZstdHeaderFrame` 要求它「恰好一行」；
+  不满足就当损坏文件，`listArtifacts` 直接跳过 → 会话从所有列表里消失（注册表归属还在）。
+  所以写回时必须压成 **两帧**：第一帧 = 头部行，第二帧 = 正文。`paths.js` 的 `encodeLog` 负责这件事，
+  `hasHeaderFrame` / `repairLogFraming` 用来体检与修复历史文件。
+  多帧解码同样要自己扫帧（`node:zlib` 一次性解压只出第一帧）。
 - **移动/删除前必须先停下这一轮**：`agents.get(id).cancel()` 后轮询到 idle，再摘除 `sessions.store` 里的活会话、
   关闭持久化写句柄（`sessionPersistence.openHandles`），否则旧句柄会把日志写回去。
 - **图标**：通过 `contextMenu.icon` 槽位注册 `session-tools.folder` / `session-tools.trash`，
@@ -59,6 +62,18 @@ test/                        node --test，覆盖日志改写、多帧 zstd、�
 npm run patch:workspace          # 手动打补丁
 npm run patch:workspace:dry      # 只打印结果并做语法校验，不落盘
 ```
+
+## 日志帧修复（重要）
+
+早期版本的移动/改路径把整份日志压成**一帧**，后端不接受（第一帧必须是单独一行头部），
+结果会话文件在、注册表归属也在，但侧栏里彻底看不见。现已改为两帧写入，并附带体检/修复脚本：
+
+```bash
+npm run repair:logs       # 扫描 DSH_HOME/sessions，把不合格的日志重新分帧
+npm run repair:logs:dry   # 只报告
+```
+
+修复不动内容：解帧 → 原样重压为「头部帧 + 正文帧」，行数与历史完全一致。
 
 ## 安装
 

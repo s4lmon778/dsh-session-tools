@@ -12,7 +12,9 @@ import {
   findSessionDir,
   frameLength,
   projectKey,
+  hasHeaderFrame,
   readLogText,
+  repairLogFraming,
   rewriteHeaderLine,
   splitFrames,
   writeLogText,
@@ -100,3 +102,30 @@ function hasZstd() {
     return false;
   }
 }
+
+test("written logs keep the header line in its own frame (backend invariant)", () => {
+  const text = '{"type":"session","version":4,"id":"x","cwd":"/a"}\n{"type":"turn/start","seq":0}\n{"type":"turn/end","seq":1}\n';
+  const root = mkdtempSync(join(tmpdir(), "st-"));
+  const path = join(root, "session.v4.jsonl.zstd");
+  writeLogText(path, text, true);
+  const raw = readFileSync(path);
+  const { frames } = splitFrames(raw);
+  assert.equal(frames.length, 2, "header frame + body frame");
+  // Mirrors the backend's assertZstdHeaderFrame: the first frame is one line.
+  const first = decompressFrames(Buffer.concat([frames[0]]));
+  assert.equal(first.indexOf(10), first.length - 1);
+  assert.equal(first.toString("utf8"), text.split("\n")[0] + "\n");
+  assert.equal(decompressFrames(raw).toString("utf8"), text);
+});
+
+test("repairLogFraming re-frames a single-frame log without losing bytes", () => {
+  const text = '{"type":"session","version":4,"id":"x","cwd":"/a"}\n{"type":"turn/start","seq":0}\n';
+  const root = mkdtempSync(join(tmpdir(), "st-"));
+  const path = join(root, "session.v4.jsonl.zstd");
+  writeFileSync(path, compressText(text)); // legacy/broken shape: one frame with everything
+  assert.equal(hasHeaderFrame(readFileSync(path)), false);
+  assert.equal(repairLogFraming(path), "repaired");
+  assert.equal(hasHeaderFrame(readFileSync(path)), true);
+  assert.equal(decompressFrames(readFileSync(path)).toString("utf8"), text);
+  assert.equal(repairLogFraming(path), "ok", "repair is idempotent");
+});
