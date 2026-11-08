@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { deleteSession, listWorkspaces, moveSession, retargetWorkspace } from "../lib/ops.js";
-import { compressText, encodeSegment, projectKey, readLogText } from "../lib/paths.js";
+import { compressText, encodeSegment, hasHeaderFrame, projectKey, readLogText } from "../lib/paths.js";
 
 const A = "/work/alpha";
 const B = "/work/beta";
@@ -100,6 +100,7 @@ test("moveSession relocates the log, rewrites cwd and re-accounts the id", async
   assert.equal(existsSync(toDir), true);
   // The lock/side artifacts travel with the log.
   assert.deepEqual(readdirSync(toDir).sort(), ["session.lock", "session.v4.jsonl.zstd"]);
+  assert.equal(hasHeaderFrame(readFileSync(join(toDir, "session.v4.jsonl.zstd"))), true, "header frame must stay one line");
   const { text } = readLogText(join(toDir, "session.v4.jsonl.zstd"));
   assert.equal(JSON.parse(text.split("\n")[0]).cwd, B);
   assert.equal(text.split("\n")[1].includes('"turn/start"'), true);
